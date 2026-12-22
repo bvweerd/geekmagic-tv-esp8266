@@ -24,7 +24,7 @@ void logPrint(const String &msg) {
     }
 }
 
-void logPrintf(const char* format, ...) {
+void logPrintf(const char *format, ...) {
     char buffer[LOG_LINE_LENGTH];
     va_list args;
     va_start(args, format);

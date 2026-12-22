@@ -13,26 +13,26 @@
 #endif
 
 struct Settings {
-    uint16_t version;          // Firmware version for compatibility check
+    uint16_t version; // Firmware version for compatibility check
     int brightness;
     int theme;
     char lastImage[64];
-    long gmtOffset;            // GMT offset in seconds
+    long gmtOffset; // GMT offset in seconds
     bool valid;
-    uint32_t crc;              // CRC32 checksum for data integrity
+    uint32_t crc; // CRC32 checksum for data integrity
 };
 
 // Boot failure tracking structure (separate from settings)
 struct BootCounter {
-    uint16_t magic;            // Magic number to validate boot counter
-    uint8_t failCount;         // Number of consecutive boot failures
-    uint32_t lastBootTime;     // Timestamp of last successful boot
+    uint16_t magic;        // Magic number to validate boot counter
+    uint8_t failCount;     // Number of consecutive boot failures
+    uint32_t lastBootTime; // Timestamp of last successful boot
 };
 
 // Power cycle reset structure (user-initiated factory reset)
 struct PowerCycleCounter {
-    uint16_t magic;            // Magic number to validate power cycle counter (0x5C01)
-    uint8_t cycleCount;        // Number of quick power cycles
+    uint16_t magic;     // Magic number to validate power cycle counter (0x5C01)
+    uint8_t cycleCount; // Number of quick power cycles
 };
 
 void settingsInit();

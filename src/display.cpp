@@ -8,17 +8,18 @@
 #include <time.h> // For time and date functions
 
 // Font size definitions for clarity
-#define FONT_INFO 1      // Small font for IP addresses, etc.
-#define FONT_MESSAGE 2   // Font for messages and labels
-#define FONT_DEFAULT 4   // Default font size for various things
-#define FONT_TIME 6      // Large font for the main clock time
+#define FONT_INFO 1    // Small font for IP addresses, etc.
+#define FONT_MESSAGE 2 // Font for messages and labels
+#define FONT_DEFAULT 4 // Default font size for various things
+#define FONT_TIME 6    // Large font for the main clock time
 
 TFT_eSPI tft = TFT_eSPI();
 DisplayState displayState;
 int scrollPos = 240;
 
-bool tft_output(int16_t x, int16_t y, uint16_t w, uint16_t h, uint16_t* bitmap) {
-    if (y >= tft.height()) return 0;
+bool tft_output(int16_t x, int16_t y, uint16_t w, uint16_t h, uint16_t *bitmap) {
+    if (y >= tft.height())
+        return 0;
     tft.pushImage(x, y, w, h, bitmap);
     return 1;
 }
@@ -38,11 +39,11 @@ std::vector<String> wrapText(String text, int font, int maxWidth) {
     String word = "";
     // Temporarily increase buffer size to handle longer lines during word accumulation
     currentLine.reserve(text.length() + 10);
-        word.reserve(text.length() + 10);
+    word.reserve(text.length() + 10);
 
-        for (size_t i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (c == ' ') {            // Check if adding the word exceeds maxWidth
+    for (size_t i = 0; i < text.length(); i++) {
+        char c = text.charAt(i);
+        if (c == ' ') {                                         // Check if adding the word exceeds maxWidth
             if (tft.textWidth(currentLine + word) > maxWidth) { // Use textWidth with current font set
                 // If current line is not empty, add it and start a new line with the word
                 if (!currentLine.isEmpty()) {
@@ -84,7 +85,7 @@ std::vector<String> wrapText(String text, int font, int maxWidth) {
     return lines;
 }
 
-void getFormattedDate(char* buffer, size_t bufferSize) {
+void getFormattedDate(char *buffer, size_t bufferSize) {
     time_t now;
     struct tm timeinfo;
     time(&now);
@@ -100,7 +101,7 @@ void displayInit() {
 
     tft.init();
     tft.setRotation(0);
-    tft.invertDisplay(true);  // Match ESPHome invert_colors: true
+    tft.invertDisplay(true); // Match ESPHome invert_colors: true
 
     logPrint(F("Display initialized, testing colors..."));
 
@@ -125,7 +126,7 @@ void displayInit() {
     TJpgDec.setCallback(tft_output);
 
     strncpy(displayState.line1, "00:00", sizeof(displayState.line1));
-    displayState.line2[0] = '\0'; // Initialize custom message line as empty
+    displayState.line2[0] = '\0';  // Initialize custom message line as empty
     displayState.ipInfo[0] = '\0'; // Initialize IP info as empty
     displayState.showImage = false;
     displayState.imagePath[0] = '\0'; // Initialize image path as empty
@@ -135,12 +136,12 @@ void displayInit() {
 
     // Backlight on (inverted PWM: low value = bright)
     pinMode(PIN_BACKLIGHT, OUTPUT);
-    analogWriteFreq(1000);            // Zet PWM frequency
-    analogWriteRange(1023);           // 10bit
+    analogWriteFreq(1000);  // Zet PWM frequency
+    analogWriteRange(1023); // 10bit
 
     // Test: first full brightness
     logPrint(F("Testing backlight..."));
-    analogWrite(PIN_BACKLIGHT, 0);    // Inverted: 0 = full bright
+    analogWrite(PIN_BACKLIGHT, 0); // Inverted: 0 = full bright
     delay(500);
 
     logPrint(F("Display init complete"));
@@ -154,9 +155,9 @@ void displaySetBrightness(int brightness) {
     int pwmValue;
 
     if (brightness == 0) {
-        pwmValue = 1023;  // Off
+        pwmValue = 1023; // Off
     } else if (brightness == 100) {
-        pwmValue = 0;     // Full bright
+        pwmValue = 0; // Full bright
     } else {
         // Map 1-99 to 1023-0 (inverted)
         pwmValue = map(brightness, 0, 100, 1023, 0);
@@ -168,8 +169,10 @@ void displaySetBrightness(int brightness) {
 
 int getWiFiSignalPercent() {
     long rssi = WiFi.RSSI();
-    if (rssi <= -100) return 0;
-    if (rssi >= -50) return 100;
+    if (rssi <= -100)
+        return 0;
+    if (rssi >= -50)
+        return 100;
     return 2 * (rssi + 100);
 }
 
@@ -188,7 +191,7 @@ void displayUpdate() {
 
     if (displayState.showImage && displayState.imagePath[0] != '\0') {
         logPrint(String(F("Rendering image: ")) + displayState.imagePath);
-        displayRenderImage((const char*)displayState.imagePath);
+        displayRenderImage((const char *)displayState.imagePath);
     } else if (displayState.apMode) {
         logPrint(F("Rendering AP mode screen"));
         displayRenderAPMode();
@@ -318,7 +321,8 @@ void displayRenderClock() {
         int maxTextWidth = 0;
         for (size_t i = 0; i < timeWrappedLines.size(); i++) {
             int textWidth = tft.textWidth(timeWrappedLines[i]);
-            if (textWidth > maxTextWidth) maxTextWidth = textWidth;
+            if (textWidth > maxTextWidth)
+                maxTextWidth = textWidth;
         }
 
         // Update previous width for next comparison
@@ -358,7 +362,8 @@ void displayRenderClock() {
         int maxTextWidth = 0;
         for (size_t i = 0; i < dateWrappedLines.size(); i++) {
             int textWidth = tft.textWidth(dateWrappedLines[i]);
-            if (textWidth > maxTextWidth) maxTextWidth = textWidth;
+            if (textWidth > maxTextWidth)
+                maxTextWidth = textWidth;
         }
 
         // Update previous width for next comparison
@@ -466,9 +471,9 @@ void displayRenderAPMode() {
     int valueHeight = tft.fontHeight();
 
     // Calculate total content height
-    int totalContentHeight = headerHeight + 10 + // "AP Mode" + spacing
-                            labelHeight + valueHeight + 10 + // SSID section + spacing
-                            labelHeight + valueHeight;        // Password section
+    int totalContentHeight = headerHeight + 10 +              // "AP Mode" + spacing
+                             labelHeight + valueHeight + 10 + // SSID section + spacing
+                             labelHeight + valueHeight;       // Password section
 
     // Center content vertically in remaining space
     int contentStartY = currentY + (remainingHeight - totalContentHeight) / 2;
@@ -586,7 +591,7 @@ void displayShowMessage(const String &msg) {
     }
 }
 
-void displayShowAPScreen(const char* ssid, const char* password, const char* ip) {
+void displayShowAPScreen(const char *ssid, const char *password, const char *ip) {
     logPrint(F("Switching to AP screen"));
     displayState.apMode = true;
     displayState.showImage = false; // Ensure we're not trying to show an image
