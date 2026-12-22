@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartClock Control</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 12px; background: #f8f9fa; color: #212529; }
+  main { max-width: 600px; margin: 0 auto; }
+  h1 { background: #0056b3; color: #fff; padding: 12px 16px; margin: 0; font-size: 1.5rem; text-align: center; border-radius: 8px; }
+  section { background: #fff; border: 1px solid #dee2e6; border-radius: 8px; margin: 14px 0; padding: 0 15px 15px; }
+  h2 { font-size: 1.1rem; margin: 0 -15px 12px; padding: 8px 15px; background: #e9ecef; color: #004a9c; border-radius: 8px 8px 0 0; }
+  label { display: block; margin-top: 12px; font-weight: bold; }
+  input, select { width: 100%; min-height: 44px; padding: 8px 10px; margin-top: 3px; border: 1px solid #6c757d; border-radius: 4px; font: inherit; background: #fff; }
+  button, .button { display: inline-block; min-height: 44px; margin: 10px 6px 0 0; padding: 9px 15px; border: 0; border-radius: 5px; background: #0056b3; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+  button:hover, .button:hover { background: #003d80; }
+  button:disabled { opacity: .6; }
+  button.danger { background: #b02a37; }
+  :focus-visible { outline: 3px solid #ff9800; outline-offset: 2px; }
+  .hint { margin: 6px 0 0; font-size: .9rem; color: #495057; }
+  #status { position: sticky; top: 0; z-index: 1; margin: 10px 0 0; padding: 10px 12px; border-radius: 5px; background: #d9f2e3; color: #0b4a24; }
+  #status.error { background: #f8d7da; color: #6b1420; }
+</style>
+</head>
+<body>
+<main>
+<h1>SmartClock Control</h1>
+<p id="status" role="status" hidden></p>
+
+<section>
+  <h2>Display</h2>
+  <form id="brightnessForm">
+    <label for="brightness">Brightness (0-100)</label>
+    <input type="number" id="brightness" min="0" max="100" required>
+    <button>Set brightness</button>
+  </form>
+  <form id="timezoneForm">
+    <label for="gmtOffset">GMT offset (seconds)</label>
+    <input type="number" id="gmtOffset" min="-43200" max="50400" required aria-describedby="gmtHint">
+    <p class="hint" id="gmtHint">3600 is one hour. Add 3600 yourself when daylight saving time starts.</p>
+    <button>Set timezone</button>
+  </form>
+</section>
+
+<section>
+  <h2>Image</h2>
+  <form id="uploadForm">
+    <label for="fileUpload">JPEG image, 240 x 240 pixels</label>
+    <input type="file" id="fileUpload" accept="image/jpeg" required>
+    <button>Upload and show</button>
+  </form>
+  <form id="imageForm">
+    <label for="imagePath">Show an uploaded image</label>
+    <input type="text" id="imagePath" maxlength="63" placeholder="/image/photo.jpg" required>
+    <button>Show image</button>
+  </form>
+  <p class="hint">Images are erased when the clock restarts.</p>
+</section>
+
+<section>
+  <h2>WiFi</h2>
+  <button id="scan">Scan networks</button>
+  <form id="wifiForm" hidden>
+    <label for="wifiNetwork">Network</label>
+    <select id="wifiNetwork" required></select>
+    <label for="wifiPassword">Password</label>
+    <input type="password" id="wifiPassword" maxlength="64" autocomplete="off">
+    <button>Connect</button>
+  </form>
+  <button id="portal">Open the setup portal</button>
+</section>
+
+<section>
+  <h2>System</h2>
+  <p>Firmware version: <strong id="firmwareVersion">...</strong></p>
+  <a href="/update" class="button">Firmware update</a>
+  <a href="/log" class="button">Log</a>
+  <a href="/app.json" class="button">Status (JSON)</a>
+  <a href="/space.json" class="button">Storage (JSON)</a>
+  <button id="factoryReset" class="danger">Factory reset</button>
+</section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+function show(text, error) {
+  $('status').textContent = text;
+  $('status').className = error ? 'error' : '';
+  $('status').hidden = false;
+}
+
+// Sends a request and returns the answer; an error answer or a lost connection is thrown.
+async function request(url, options) {
+  let response;
+  try {
+    response = await fetch(url, options);
+  } catch (e) {
+    throw new Error('no connection with the clock');
+  }
+  if (!response.ok) throw new Error(await response.text() || 'error ' + response.status);
+  return response;
+}
+
+// Runs an action for a button or form: disables the button meanwhile and shows the result.
+async function run(button, busy, action) {
+  button.disabled = true;
+  show(busy);
+  try {
+    show(await action());
+  } catch (e) {
+    show('Failed: ' + e.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function onSubmit(id, busy, action) {
+  $(id).addEventListener('submit', (event) => {
+    event.preventDefault();
+    run(event.target.querySelector('button'), busy, action);
+  });
+}
+
+onSubmit('brightnessForm', 'Setting brightness...', async () => {
+  await request('/set?brt=' + $('brightness').value);
+  return 'Brightness set';
+});
+
+onSubmit('timezoneForm', 'Setting timezone...', async () => {
+  await request('/set?gmt=' + $('gmtOffset').value);
+  return 'Timezone set';
+});
+
+async function showImage(path) {
+  await request('/set?img=' + encodeURIComponent(path));
+  $('imagePath').value = path;
+  return 'Image shown';
+}
+
+onSubmit('imageForm', 'Showing image...', () => showImage($('imagePath').value));
+
+onSubmit('uploadForm', 'Uploading...', async () => {
+  // The file system of the clock allows short names only, so every upload gets the same name.
+  const data = new FormData();
+  data.append('file', $('fileUpload').files[0], 'upload.jpg');
+  await request('/doUpload?dir=/image/', { method: 'POST', body: data });
+  return showImage('/image/upload.jpg');
+});
+
+$('scan').onclick = () => run($('scan'), 'Scanning for networks...', async () => {
+  const networks = (await (await request('/scan')).json()).filter((n) => n.ssid.trim()).sort((a, b) => b.rssi - a.rssi);
+  $('wifiNetwork').replaceChildren(...networks.map((n) =>
+    new Option(`${n.ssid} (${n.rssi} dBm${n.encryption === 7 ? ', open' : ''})`, n.ssid)));
+  $('wifiForm').hidden = !networks.length;
+  return networks.length ? `Found ${networks.length} network(s)` : 'No networks found';
+});
+
+onSubmit('wifiForm', 'Connecting...', async () => {
+  await request('/connect', { method: 'POST', body: new URLSearchParams({ ssid: $('wifiNetwork').value, password: $('wifiPassword').value }) });
+  return 'The clock is connecting to the network. Its new address appears on the display.';
+});
+
+$('portal').onclick = () => {
+  if (!confirm('Open the WiFi setup portal? The clock leaves this network and shows the name and password of its own network.')) return;
+  run($('portal'), 'Opening the portal...', async () => (await request('/reconfigurewifi', { method: 'POST' })).text());
+};
+
+$('factoryReset').onclick = () => {
+  if (!confirm('Erase all settings, images and the WiFi network, and restart the clock?')) return;
+  run($('factoryReset'), 'Resetting...', async () => (await request('/factoryreset', { method: 'POST' })).text());
+};
+
+(async () => {
+  try {
+    const app = await (await request('/app.json')).json();
+    $('brightness').value = app.brt;
+    $('gmtOffset').value = app.gmtOffset;
+    $('imagePath').value = app.img;
+    $('firmwareVersion').textContent = (await (await request('/version.json')).json()).version;
+  } catch (e) {
+    show('Could not read the settings: ' + e.message, true);
+  }
+})();
+</script>
+</body>
+</html>

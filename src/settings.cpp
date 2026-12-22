@@ -1,22 +1,25 @@
 #include "settings.h"
+#include "config.h"
+
+Settings appSettings;
 
 #define EEPROM_SIZE 512
 #define SETTINGS_MAGIC 0xCAFE
 #define SETTINGS_ADDR 0
 #define BOOT_COUNTER_MAGIC 0xB007
 #define BOOT_COUNTER_ADDR (SETTINGS_ADDR + sizeof(uint16_t) + sizeof(Settings))
-#define BOOT_FAILURE_THRESHOLD 5  // Reset EEPROM after 5 consecutive boot failures
-#define POWER_CYCLE_COUNTER_MAGIC 0x5C01  // 5C = "Power Cycle"
+#define BOOT_FAILURE_THRESHOLD 5         // Reset EEPROM after 5 consecutive boot failures
+#define POWER_CYCLE_COUNTER_MAGIC 0x5C01 // 5C = "Power Cycle"
 #define POWER_CYCLE_COUNTER_ADDR (BOOT_COUNTER_ADDR + sizeof(BootCounter))
-#define POWER_CYCLE_THRESHOLD 5  // Factory reset after 5 quick power cycles
+#define POWER_CYCLE_THRESHOLD 5 // Factory reset after 5 quick power cycles
+#define POWER_CYCLE_WINDOW_MS 10000
 
 // CRC32 lookup table for fast calculation
 static const uint32_t crc32_table[16] = {
     0x00000000, 0x1db71064, 0x3b6e20c8, 0x26d930ac,
     0x76dc4190, 0x6b6b51f4, 0x4db26158, 0x5005713c,
     0xedb88320, 0xf00f9344, 0xd6d6a3e8, 0xcb61b38c,
-    0x9b64c2b0, 0x86d3d2d4, 0xa00ae278, 0xbdbdf21c
-};
+    0x9b64c2b0, 0x86d3d2d4, 0xa00ae278, 0xbdbdf21c};
 
 void settingsInit() {
     EEPROM.begin(EEPROM_SIZE);
@@ -25,7 +28,7 @@ void settingsInit() {
 // Calculate CRC32 checksum for settings (excluding the CRC field itself)
 uint32_t settingsCalculateCRC(const Settings &settings) {
     uint32_t crc = 0xFFFFFFFF;
-    const uint8_t *data = (const uint8_t*)&settings;
+    const uint8_t *data = (const uint8_t *)&settings;
     size_t len = sizeof(Settings) - sizeof(uint32_t); // Exclude CRC field
 
     for (size_t i = 0; i < len; i++) {
@@ -60,7 +63,7 @@ bool settingsValidate(const Settings &settings) {
         return false;
     }
 
-    if (settings.theme < 0 || settings.theme > 10) {
+    if (settings.theme < 0 || settings.theme > THEME_MAX) {
         Serial.println(F("Settings theme out of range"));
         return false;
     }
@@ -76,7 +79,7 @@ void settingsReset(Settings &settings) {
     settings.brightness = 70;
     settings.theme = 0;
     settings.lastImage[0] = '\0';
-    settings.gmtOffset = 3600;      // Default to +1 hour (CET)
+    settings.gmtOffset = 3600; // Default to +1 hour (CET)
     settings.valid = true;
     settings.crc = settingsCalculateCRC(settings);
 }
@@ -92,14 +95,14 @@ void settingsLoad(Settings &settings) {
         if (!settingsValidate(settings)) {
             Serial.println(F("Settings validation failed - resetting to defaults"));
             settingsReset(settings);
-            settingsSave(settings);  // Save valid defaults
+            settingsSave(settings); // Save valid defaults
         } else {
             Serial.println(F("Settings loaded and validated successfully"));
         }
     } else {
         Serial.println(F("No valid settings found - initializing defaults"));
         settingsReset(settings);
-        settingsSave(settings);  // Save defaults on first boot
+        settingsSave(settings); // Save defaults on first boot
     }
 }
 
@@ -243,4 +246,12 @@ bool powerCycleCounterCheckReset() {
     }
 
     return false;
+}
+
+void powerCycleWindowCheck() {
+    static bool cleared = false;
+    if (!cleared && millis() > POWER_CYCLE_WINDOW_MS) {
+        cleared = true;
+        powerCycleCounterReset();
+    }
 }

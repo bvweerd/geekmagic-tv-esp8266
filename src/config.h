@@ -24,13 +24,19 @@
 
 // OTA settings
 #define OTA_HOSTNAME "smartclock"
+#ifndef OTA_PASSWORD // Set your own with a build flag, see CONTRIBUTING.md
 #define OTA_PASSWORD "admin"
+#endif
+
+// Time
+#define NTP_SERVER "pool.ntp.org"
+#define GMT_OFFSET_MIN -43200 // Seconds
+#define GMT_OFFSET_MAX 50400
 
 // Web server
 #define WEB_SERVER_PORT 80
 
 // Update intervals
-#define SCROLL_INTERVAL 30
 #define DISPLAY_UPDATE_INTERVAL 1000
 
 // Button settings
@@ -41,7 +47,7 @@
 // Filesystem
 #define IMAGE_DIR "/image/"
 
-// Preferences namespace
-#define PREF_NAMESPACE "smartclock"
+// Highest theme number that is accepted (only stored, for the GeekMagic integration)
+#define THEME_MAX 10
 
 #endif

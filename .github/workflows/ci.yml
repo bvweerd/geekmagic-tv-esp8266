@@ -46,3 +46,45 @@ jobs:
           name: firmware-dev-${{ github.sha }}
           path: .pio/build/nodemcuv2/firmware.bin
           retention-days: 7
+
+  test:
+    name: Host tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: test/requirements.txt
+
+      - name: Check formatting
+        run: |
+          pip install clang-format==23.1.8 ruff==0.17.8
+          ruff check scripts test
+          ruff format --check scripts test
+          clang-format --dry-run --Werror src/*.cpp src/*.h test/host/stubs/*.h
+
+      - name: Install test tools
+        run: |
+          pip install platformio==6.2.0 -r test/requirements.txt
+          playwright install --with-deps chromium-headless-shell
+
+      - name: Cache the ESP8266 core
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test/host/build/core
+          key: host-core-${{ hashFiles('test/host/build.sh') }}
+
+      - name: Build the firmware for Linux
+        run: |
+          pio pkg install -e nodemcuv2 --library "bblanchon/ArduinoJson@7.4.3" --no-save
+          python scripts/embed_web.py
+          test/host/build.sh
+
+      - name: Test the firmware and its web page
+        run: pytest -v test

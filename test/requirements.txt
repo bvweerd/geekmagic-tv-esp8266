@@ -1,0 +1,4 @@
+axe-playwright-python==0.1.10
+playwright==1.66.1
+pytest==9.2.0
+requests==2.34.2
