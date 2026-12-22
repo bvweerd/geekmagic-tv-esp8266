@@ -1,279 +1,56 @@
-# Contributing to SmartClock
+# Development
 
-## Development Setup
+Branch from `dev` and open the pull request against `dev`. Commit titles follow [Conventional Commits](https://www.conventionalcommits.org/); the release notes are made from them.
 
-### Requirements
-- PlatformIO Core or IDE
-- ESP8266 hardware
-- ST7789V display
+## Build and install
 
-### Getting Started
+Requires Python and [PlatformIO](https://docs.platformio.org/) (`pip install platformio`).
+
 ```bash
-git clone <repo>
-cd smartclock-arduino
-pio run
+pio run                                                     # build
+pio run -t upload                                           # install over USB, see FLASHING.md
+pio run -e ota -t upload --upload-port smartclock.local     # install over WiFi
+pio device monitor                                          # serial log
 ```
 
-## Code Style
+The password for installing over WiFi is `admin`. To use your own, add `-D OTA_PASSWORD='"secret"'` to `build_flags` and the same password to `upload_flags`, without committing them. The page `/update` has no password, so this only protects port 8266.
 
-### C/C++
-- Indentation: 4 spaces
-- Braces: K&R style
-- Naming:
-  - Functions: camelCase
-  - Variables: camelCase
-  - Constants: UPPER_CASE
-  - Structs: PascalCase
+## Test
 
-### Comments
-- Single line: `//`
-- Function docs: Brief description above function
-- Complex logic: Inline comments
+The tests run the real firmware on Linux (or WSL, or Docker), with the emulator from the ESP8266 Arduino core and stand-ins for the display and WiFiManager. Requires `g++`, `make` and `git`.
 
-### Example
-```cpp
-// Set display brightness
-void displaySetBrightness(int brightness) {
-    brightness = constrain(brightness, 0, 100);
-    int pwmValue = map(brightness, 0, 100, 0, 1023);
-    analogWrite(PIN_BACKLIGHT, 1023 - pwmValue);  // Inverted
-}
-```
-
-## File Organization
-
-### Headers (.h)
-- Include guards
-- Forward declarations
-- Extern declarations
-- Function prototypes
-
-### Implementation (.cpp)
-- Include header first
-- Static helpers if needed
-- Public functions
-
-## Adding Features
-
-### New Display Mode
-1. Add state to `DisplayState` struct in `display.h`
-2. Implement render function in `display.cpp`
-3. Add control endpoint in `webserver.cpp`
-4. Update API.md documentation
-
-### New API Endpoint
-1. Add handler in `webserver.cpp`
-2. Update `webserverInit()`
-3. Document in API.md
-4. Add test in test-api.sh
-
-### New Setting
-1. Add field to `Settings` struct in `settings.h`
-2. Update `settingsLoad()` defaults
-3. Update `settingsSave()`
-4. Add persistence in webserver handlers
-
-## Testing
-
-### Before Commit
 ```bash
-# Build
-pio run
-
-# Upload to test device
-pio run -t upload
-
-# Monitor output
-pio device monitor
-
-# Test API
-./test-api.sh smartclock.local
+pip install -r test/requirements.txt && playwright install chromium
+pio run && test/host/build.sh
+pytest test
 ```
 
-### Testing Checklist
-- [ ] Compiles without warnings
-- [ ] Uploads successfully
-- [ ] Display shows correctly
-- [ ] WiFi connects
-- [ ] All API endpoints work
-- [ ] Settings persist after reboot
-- [ ] OTA update works
-- [ ] No memory leaks (check free heap)
+The emulator has no radio, display, button or flash timing. Try changes to WiFi, display, button and updates on a clock as well.
 
-## Pull Requests
+CI also checks `clang-format --dry-run --Werror src/*.cpp src/*.h` and `ruff`.
 
-### Process
-1. Fork repository
-2. Create feature branch: `git checkout -b feature/my-feature`
-3. Make changes
-4. Test thoroughly
-5. Commit: `git commit -m "feat: add feature"`
-6. Push: `git push origin feature/my-feature`
-7. Open PR
+## Structure
 
-### PR Description
-- What: Brief summary
-- Why: Motivation
-- How: Implementation notes
-- Testing: What you tested
+| File | Contents |
+|---|---|
+| `src/main.cpp` | Start sequence and main loop |
+| `src/wifi_setup.cpp` | Connecting, the clock's own network, factory reset |
+| `src/webserver.cpp` | HTTP API and firmware upload |
+| `web/*.html` | The pages; `scripts/embed_web.py` puts them in the firmware |
+| `src/display.cpp` | Clock, message, image and setup screens |
+| `src/settings.cpp` | Settings and restart counters in EEPROM |
+| `src/storage.cpp` | File system for images |
+| `src/config.h` | Pins, times and limits |
 
-### Commit Messages
-Format: `type: description`
+Hardware: ESP8266 (built as NodeMCU v2), ST7789V 240 x 240. MOSI 13, SCLK 14, DC 0, RST 2, backlight 5 (PWM, inverted), button 4.
 
-Types:
-- `feat:` New feature
-- `fix:` Bug fix
-- `docs:` Documentation
-- `refactor:` Code refactoring
-- `perf:` Performance improvement
-- `test:` Add tests
-- `chore:` Maintenance
+## Rules
 
-Examples:
-```
-feat: add MQTT support
-fix: display flicker on image load
-docs: update API.md with new endpoint
-refactor: extract scroll logic to function
-```
+- Changing `struct Settings`? Increase `FIRMWARE_VERSION` in `src/settings.h`. The settings of existing clocks are then reset, so say so in the release notes.
+- The endpoints that geekmagic-hacs uses must keep working as `GET` and without a login: `/app.json`, `/space.json`, `/brt.json`, `/set`, `/delete`, and `POST /doUpload`.
+- A handler that changes something is registered with `protect()`; upload callbacks check `fromOtherSite()` before writing.
+- About 80 KB of RAM: keep texts in flash (`F()`, `PROGMEM`).
 
-## Bug Reports
+## Release
 
-### Template
-```
-**Description:**
-Brief description of the bug
-
-**Steps to Reproduce:**
-1. Step 1
-2. Step 2
-3. ...
-
-**Expected Behavior:**
-What should happen
-
-**Actual Behavior:**
-What actually happens
-
-**Environment:**
-- Hardware: ESP8266 NodeMCU v2
-- Display: ST7789V 240x240
-- Firmware version: 1.0.0
-- PlatformIO version: X.Y.Z
-
-**Logs:**
-```
-Serial output or error messages
-```
-
-**Additional Context:**
-Any other relevant information
-```
-
-## Feature Requests
-
-### Template
-```
-**Feature:**
-Brief description
-
-**Use Case:**
-Why is this useful?
-
-**Proposed Solution:**
-How could it work?
-
-**Alternatives:**
-Other approaches considered
-
-**Additional Context:**
-Mockups, examples, etc.
-```
-
-## Documentation
-
-### When to Update
-- API changes → API.md
-- New features → README.md
-- Architecture changes → ARCHITECTURE.md
-- Setup changes → INSTALL.md
-
-### Style
-- Clear, concise language
-- Code examples for complex topics
-- Tables for reference data
-- Diagrams for architecture
-
-## Memory Constraints
-
-ESP8266 has limited RAM (~80KB). When adding features:
-
-### Guidelines
-- Avoid large global arrays
-- Use `const` for read-only data (stored in flash)
-- Prefer streaming over buffering
-- Use `F()` macro for string literals
-- Check free heap: `ESP.getFreeHeap()`
-
-### Example
-```cpp
-// Bad: wastes 1KB RAM
-char buffer[1024];
-
-// Good: uses stack or flash
-const char* msg PROGMEM = "Long message...";
-```
-
-## Performance
-
-### Display Updates
-- Keep render functions fast (<50ms)
-- Batch TFT operations
-- Avoid unnecessary clears
-
-### Network
-- Use async operations
-- Handle errors gracefully
-- Add timeouts
-
-## Dependencies
-
-### Adding Library
-1. Add to `lib_deps` in platformio.ini
-2. Document version and purpose
-3. Update ARCHITECTURE.md
-
-### Updating Library
-1. Test thoroughly
-2. Document breaking changes
-3. Update CHANGELOG.md
-
-## Release Process
-
-### Versioning
-Semantic versioning: MAJOR.MINOR.PATCH
-
-- MAJOR: Breaking changes
-- MINOR: New features (backward compatible)
-- PATCH: Bug fixes
-
-### Steps
-1. Update version in code
-2. Update CHANGELOG.md
-3. Test on hardware
-4. Tag release: `git tag v1.0.0`
-5. Push: `git push --tags`
-6. Create GitHub release
-
-## Questions?
-
-- Check existing issues
-- Read documentation
-- Ask in discussions
-
-## Code of Conduct
-
-- Be respectful
-- Be constructive
-- Help others
-- Follow guidelines
+Merge `dev` into `main` and push a tag `vX.Y.Z` on it. `release-build.yml` puts that version in the firmware and publishes the release. In the source the version stays `dev`.
