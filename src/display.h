@@ -12,7 +12,8 @@
 #define DISPLAY_PASS_BUFFER_SIZE 16
 
 struct DisplayState {
-    char line1[16];                            // Used for NTP time
+    char line1[16]; // Used for NTP time
+    char date[16];
     char line2[DISPLAY_LINE_BUFFER_SIZE];      // Used for custom messages
     char ipInfo[DISPLAY_IP_BUFFER_SIZE];       // IP address or network info to show at top
     bool showImage;                            // True if an image is currently displayed
@@ -30,7 +31,6 @@ struct PreviousDisplayState {
     char date[16];
     int prevTimeWidth; // Track previous time text width for proper clearing
     int prevDateWidth; // Track previous date text width for proper clearing
-    bool initialized;
 };
 
 void displayInit();
@@ -47,6 +47,5 @@ void displayToggleBacklight();
 
 extern DisplayState displayState;
 extern TFT_eSPI tft;
-extern int scrollPos;
 
 #endif

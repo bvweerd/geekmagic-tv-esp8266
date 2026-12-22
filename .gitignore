@@ -3,3 +3,5 @@
 *.bin
 *.elf
 *.map
+src/web_pages.h
+test/host/build/

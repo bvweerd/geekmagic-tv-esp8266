@@ -35,6 +35,8 @@ struct PowerCycleCounter {
     uint8_t cycleCount; // Number of quick power cycles
 };
 
+extern Settings appSettings;
+
 void settingsInit();
 void settingsLoad(Settings &settings);
 void settingsSave(const Settings &settings);
@@ -55,5 +57,6 @@ uint8_t powerCycleCounterGet();
 void powerCycleCounterIncrement();
 void powerCycleCounterReset();
 bool powerCycleCounterCheckReset();
+void powerCycleWindowCheck(); // Call often: clears the counter once the clock has been on for 10 seconds
 
 #endif

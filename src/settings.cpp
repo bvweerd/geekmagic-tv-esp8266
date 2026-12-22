@@ -1,4 +1,7 @@
 #include "settings.h"
+#include "config.h"
+
+Settings appSettings;
 
 #define EEPROM_SIZE 512
 #define SETTINGS_MAGIC 0xCAFE
@@ -9,6 +12,7 @@
 #define POWER_CYCLE_COUNTER_MAGIC 0x5C01 // 5C = "Power Cycle"
 #define POWER_CYCLE_COUNTER_ADDR (BOOT_COUNTER_ADDR + sizeof(BootCounter))
 #define POWER_CYCLE_THRESHOLD 5 // Factory reset after 5 quick power cycles
+#define POWER_CYCLE_WINDOW_MS 10000
 
 // CRC32 lookup table for fast calculation
 static const uint32_t crc32_table[16] = {
@@ -59,7 +63,7 @@ bool settingsValidate(const Settings &settings) {
         return false;
     }
 
-    if (settings.theme < 0 || settings.theme > 10) {
+    if (settings.theme < 0 || settings.theme > THEME_MAX) {
         Serial.println(F("Settings theme out of range"));
         return false;
     }
@@ -242,4 +246,12 @@ bool powerCycleCounterCheckReset() {
     }
 
     return false;
+}
+
+void powerCycleWindowCheck() {
+    static bool cleared = false;
+    if (!cleared && millis() > POWER_CYCLE_WINDOW_MS) {
+        cleared = true;
+        powerCycleCounterReset();
+    }
 }

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartClock firmware update</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 600px; margin: 0 auto; padding: 16px; color: #212529; }
+  input, button { font: inherit; min-height: 44px; max-width: 100%; }
+</style>
+</head>
+<body>
+<main>
+<h1>Firmware update</h1>
+<p>Choose the <code>.bin</code> file of a release. Do not unplug the clock during the update.</p>
+<form method="POST" action="/update" enctype="multipart/form-data">
+  <p><label for="file">Firmware file</label><br><input type="file" id="file" name="update" accept=".bin" required></p>
+  <button>Update firmware</button>
+</form>
+<p><a href="/">Back</a></p>
+</main>
+</body>
+</html>
