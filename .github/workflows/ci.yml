@@ -65,8 +65,8 @@ jobs:
       - name: Check formatting
         run: |
           pip install clang-format==23.1.8 ruff==0.17.8
-          ruff check
-          ruff format --check
+          ruff check scripts test
+          ruff format --check scripts test
           clang-format --dry-run --Werror src/*.cpp src/*.h test/host/stubs/*.h
 
       - name: Install test tools
