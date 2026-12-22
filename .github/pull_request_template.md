@@ -4,10 +4,10 @@
 
 ## Type of change
 
-- [ ] `fix:` Bug fix (patch version bump)
-- [ ] `feat:` New feature (minor version bump)
-- [ ] `feat!:` / `BREAKING CHANGE:` Breaking change (major version bump)
-- [ ] `chore:` / `docs:` / `ci:` Maintenance or documentation (no version bump)
+- [ ] `fix:` Bug fix (patch release)
+- [ ] `feat:` New feature (minor release)
+- [ ] `feat!:` / `BREAKING CHANGE:` Breaking change (major release)
+- [ ] `chore:` / `docs:` / `ci:` Maintenance or documentation (no release needed)
 
 ## Checklist
 

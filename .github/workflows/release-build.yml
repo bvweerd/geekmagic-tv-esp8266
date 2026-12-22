@@ -1,57 +1,71 @@
 name: Release Firmware Build and Publish
 
-permissions:
-  contents: write
-
 on:
   push:
     tags:
       - 'v*.*.*'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 20
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
-
-      - name: Extract version from tag
-        id: get_version
-        run: |
-          TAG_NAME=${GITHUB_REF#refs/tags/}
-          VERSION=${TAG_NAME#v}
-          echo "TAG=$TAG_NAME" >> $GITHUB_OUTPUT
-          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-          echo "Building version: $VERSION"
-
-      - name: Update firmware version in code
-        run: |
-          sed -i 's/#define FIRMWARE_VERSION_STRING "dev"/#define FIRMWARE_VERSION_STRING "${{ steps.get_version.outputs.VERSION }}"/' src/settings.h
-          echo "Updated settings.h with version ${{ steps.get_version.outputs.VERSION }}"
-          grep "FIRMWARE_VERSION_STRING" src/settings.h
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: "3.13"
+          persist-credentials: false
+
+      # settings.h says "dev"; the tag is the only place with the version of a release
+      - name: Set the firmware version from the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9A-Za-z.-]+$ ]] || { echo "::error::Unexpected tag name"; exit 1; }
+          sed -i "s/#define FIRMWARE_VERSION_STRING \"dev\"/#define FIRMWARE_VERSION_STRING \"${TAG#v}\"/" src/settings.h
+          grep -F "#define FIRMWARE_VERSION_STRING \"${TAG#v}\"" src/settings.h
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
 
       - name: Install PlatformIO
-        run: |
-          python -m pip install --upgrade pip
-          pip install --upgrade platformio
+        run: pip install platformio==6.2.0
 
-      - name: Build Firmware
+      - name: Build firmware
         run: pio run -e nodemcuv2
 
       - name: Rename firmware binary
-        run: |
-          cp .pio/build/nodemcuv2/firmware.bin smartclock-${{ steps.get_version.outputs.TAG }}.bin
-          ls -lh smartclock-${{ steps.get_version.outputs.TAG }}.bin
+        env:
+          TAG: ${{ github.ref_name }}
+        run: cp .pio/build/nodemcuv2/firmware.bin "smartclock-$TAG.bin"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firmware
+          path: smartclock-*.bin
+          if-no-files-found: error
+
+  # The only job that may write, so it runs no code from this repository or from PlatformIO
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: firmware
 
       - name: Generate changelog
         id: changelog
-        uses: mikepenz/release-changelog-builder-action@v6
+        uses: mikepenz/release-changelog-builder-action@fd5e5bd95bc816fdb5da704f80acfdb18895aca6 # v6.6
         with:
           commitMode: true
           configuration: |
@@ -77,25 +91,17 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Create Release
-        uses: softprops/action-gh-release@v3
+      - name: Create release
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3.1.0
         with:
-          files: smartclock-${{ steps.get_version.outputs.TAG }}.bin
-          tag_name: ${{ steps.get_version.outputs.TAG }}
-          name: SmartClock Firmware ${{ steps.get_version.outputs.TAG }}
+          files: smartclock-${{ github.ref_name }}.bin
+          name: SmartClock Firmware ${{ github.ref_name }}
           body: |
             ${{ steps.changelog.outputs.changelog }}
 
             ---
 
             ## Installation
-            1. Download the `smartclock-${{ steps.get_version.outputs.TAG }}.bin` file
-            2. Go to your SmartClock web interface
-            3. Navigate to "Advanced Actions" → "Firmware Update (OTA)"
-            4. Upload the downloaded binary file
-            5. Wait for the update to complete and the device to restart
-          draft: false
-          prerelease: false
-          generate_release_notes: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            1. Download `smartclock-${{ github.ref_name }}.bin`
+            2. Open the web page of the clock and choose "Firmware update"
+            3. Upload the file and wait until the clock has restarted
